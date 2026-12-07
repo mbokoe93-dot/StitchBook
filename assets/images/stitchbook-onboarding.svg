@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="990" viewBox="0 0 360 330" fill="none">
+  <title>StitchBook dress form with measuring tape</title>
+  <desc>A warm atelier illustration featuring a dress form, measuring tape, client profile card, and fitting update badge.</desc>
+  <defs>
+    <filter id="cardShadow" x="-30%" y="-40%" width="170%" height="190%">
+      <feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#46111A" flood-opacity=".22"/>
+    </filter>
+    <filter id="badgeShadow" x="-30%" y="-60%" width="170%" height="220%">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#46111A" flood-opacity=".16"/>
+    </filter>
+  </defs>
+
+  <circle cx="180" cy="161" r="125" fill="#6F2230"/>
+  <circle cx="180" cy="161" r="106" stroke="#9F5863" stroke-width="1" stroke-dasharray="3 8"/>
+
+  <path d="M180 246v42M146 288h68" stroke="#F7EDE0" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M163 84c0-13 7-23 17-23s17 10 17 23" stroke="#F7EDE0" stroke-width="2.5"/>
+  <path d="M162 83c-5 20-10 38-23 53 16 15 20 36 16 62-4 25-11 45-17 65 25 15 59 15 84 0-6-20-13-40-17-65-4-26 0-47 16-62-13-15-18-33-23-53-11 7-25 7-36 0Z" fill="#D6A175" stroke="#F7EDE0" stroke-width="2.5"/>
+  <path d="M162 83c4 20 2 34-3 46 13 7 29 7 42 0-5-12-7-26-3-46M154 184c17 7 36 7 53 0" stroke="#F7EDE0" stroke-width="1.5"/>
+  <path d="M152 160c18-6 36-7 56-1" stroke="#7D2837" stroke-width="8" stroke-linecap="round"/>
+  <path d="M207 159c43-8 70 5 66 29-3 18-29 17-33 1-5-17 11-35 25-43" stroke="#E9B9A5" stroke-width="7" stroke-linecap="round"/>
+  <path d="M207 159c43-8 70 5 66 29-3 18-29 17-33 1-5-17 11-35 25-43" stroke="#7D2837" stroke-width="1.5" stroke-dasharray="2 9"/>
+  <circle cx="180" cy="52" r="6" fill="#E9B9A5"/>
+  <path d="M180 58v4" stroke="#F7EDE0" stroke-width="2"/>
+
+  <g filter="url(#cardShadow)">
+    <rect x="4" y="133" width="119" height="61" rx="16" fill="#581925" fill-opacity=".97"/>
+    <rect x="4.5" y="133.5" width="118" height="60" rx="15.5" stroke="#FFFFFF" stroke-opacity=".13"/>
+    <text x="18" y="151" fill="#FFFFFF" fill-opacity=".5" font-family="Arial, sans-serif" font-size="7" font-weight="700" letter-spacing="1.1">CLIENT PROFILE</text>
+    <text x="18" y="169" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11" font-weight="700">Amara O.</text>
+    <text x="18" y="184" fill="#E9B9A5" font-family="Arial, sans-serif" font-size="7.5">12 measurements saved</text>
+  </g>
+
+  <g filter="url(#badgeShadow)">
+    <rect x="226" y="290" width="126" height="31" rx="15.5" fill="#F4DFCF"/>
+    <circle cx="243" cy="305.5" r="8" fill="#7D2837"/>
+    <path d="m239.5 305.5 2.3 2.3 4.5-5" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="257" y="309" fill="#6D2431" font-family="Arial, sans-serif" font-size="8.5" font-weight="700">Fitting updated</text>
+  </g>
+</svg>

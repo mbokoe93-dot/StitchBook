@@ -1,10 +1,11 @@
+
 {
   "expo": {
     "name": "stitchBook",
     "slug": "stitchBook",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/resize .webp",
     "scheme": "stitchbook",
     "userInterfaceStyle": "automatic",
     "ios": {

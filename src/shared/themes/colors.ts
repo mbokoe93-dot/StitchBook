@@ -1,0 +1,15 @@
+export const COLORS = {
+    oxblood: "#7d2837",
+    deeoBurgundy: "#762433",
+    darkwine: "#581925",
+    ink: "#281d1f",
+    warmIvory: "#fffdf9",
+    atelierCresent: "#f5e9da",
+    blushSand: "#f3e4d8",
+    roseClay: "#E9b9a5",
+    camel: "#D6a175",
+    sage: "#d8dfd4",
+    lavender: "#ded7e5",
+    warmTaupe: "#918481",
+    atelierCream: "#f7f1e9",
+}
