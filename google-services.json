@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "929085523361",
+    "project_id": "stitchbook-9e568",
+    "storage_bucket": "stitchbook-9e568.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:929085523361:android:8adb8ef4a945a0f59bf7e0",
+        "android_client_info": {
+          "package_name": "com.mbokoe.stitchbook"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBO8xSq1lobsIweDrhfjCOEe0uvAB5Kri0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

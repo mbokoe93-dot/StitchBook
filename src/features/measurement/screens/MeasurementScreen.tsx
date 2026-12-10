@@ -14,23 +14,23 @@ import SearchBar from '../../../shared/components/SearchBar';
 import BottomNav, { type TabName } from '../../../shared/components/BottomNav';
 import MeasurementClientCard from '../components/MeasurementClientCard';
 
-import {
-  getMeasurementClients,
-  MEASUREMENT_SUMMARY,
-} from '../data/data';
-
 import { styles } from '../styles/measurementScreen.styles';
+import { useAppData } from '@/shared/data/AppDataContext';
 
 export default function MeasurementScreen(): React.JSX.Element {
+  const { clients, measurements, loading, error } = useAppData();
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredClients = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
-    return getMeasurementClients().filter((client) =>
+    return clients.filter((client) =>
       client.name.toLowerCase().includes(query),
     );
-  }, [searchQuery]);
+  }, [clients, searchQuery]);
+  const clientsWithMeasurements = new Set(
+    measurements.map((record) => record.clientId),
+  ).size;
 
   const handleSelectTab = (tab: TabName) => {
     if (tab === 'Home') {
@@ -84,11 +84,11 @@ export default function MeasurementScreen(): React.JSX.Element {
 
           <View style={styles.summaryText}>
             <Text style={styles.summaryCount}>
-              {MEASUREMENT_SUMMARY.totalRecords} client records
+              {measurements.length} client records
             </Text>
 
             <Text style={styles.summaryUpdated}>
-              {MEASUREMENT_SUMMARY.updatedThisWeek} updated this week
+              {clientsWithMeasurements} clients with records
             </Text>
           </View>
 
@@ -119,7 +119,11 @@ export default function MeasurementScreen(): React.JSX.Element {
           </View>
         ) : (
           <Text style={styles.emptyText}>
-            No client measurements found.
+            {error
+              ? `Could not load measurements: ${error}`
+              : loading
+                ? 'Loading measurements...'
+                : 'No clients found. Add a client to record measurements.'}
           </Text>
         )}
 

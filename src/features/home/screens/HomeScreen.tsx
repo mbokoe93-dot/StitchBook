@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -10,7 +10,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
-import { CLIENTS_DATA } from "@/features/clients/data/clientsData";
 import SearchBar from "@/shared/components/SearchBar";
 import OrderSummaryCard from "../components/OrderSummaryCard";
 import QuickActionCard from "../components/QuickActionCard";
@@ -20,8 +19,10 @@ import ClientsScreen from "@/features/clients/screens/ClientsScreen";
 import StaticBar from "@/shared/components/StaticBar";
 
 import { styles } from "../styles/home.styles";
+import { useAppData } from "@/shared/data/AppDataContext";
 
 export default function HomeScreen(): React.JSX.Element {
+  const { profile, clients, orders, loading, error } = useAppData();
   const { tab } = useLocalSearchParams<{ tab?: TabName }>();
 
   const [currentTab, setCurrentTab] = useState<TabName>(
@@ -30,20 +31,29 @@ export default function HomeScreen(): React.JSX.Element {
 
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Get up to three clients who have upcoming fittings
-  const upcomingFittings = CLIENTS_DATA.filter((client) => {
-    const fitting = client.upcomingFitting;
-
-    if (!fitting) return false;
-
-    const query = searchQuery.toLowerCase();
-
-    return (
-      client.name.toLowerCase().includes(query) ||
-      fitting.garment.toLowerCase().includes(query) ||
-      fitting.stage.toLowerCase().includes(query)
-    );
-  }).slice(0, 3);
+  const upcomingFittings = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return orders
+      .filter((order) => order.status === "In progress")
+      .map((order) => ({
+        order,
+        client: clients.find((item) => item.id === order.clientId),
+      }))
+      .filter(({ order, client }) =>
+        `${client?.name ?? ""} ${order.styleName} ${order.styleType}`
+          .toLowerCase()
+          .includes(query),
+      )
+      .slice(0, 3);
+  }, [clients, orders, searchQuery]);
+  const inProgressOrders = orders.filter((order) => order.status === "In progress").length;
+  const completedOrders = orders.filter((order) => order.status === "Delivered").length;
+  const profileInitials = profile.fullName
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
 
   const renderHomeDashboard = (): React.JSX.Element => (
     <View style={styles.container}>
@@ -51,8 +61,8 @@ export default function HomeScreen(): React.JSX.Element {
       <View style={styles.fixedHeader}>
         <StaticBar
           title="Good morning,"
-          contentText="Nana’s Atelier"
-          profileContent="NA"
+          contentText={profile.businessName || "Your atelier"}
+          profileContent={profileInitials}
           showOnlineDot
         />
       </View>
@@ -71,11 +81,11 @@ export default function HomeScreen(): React.JSX.Element {
 
         {/* Order Summary */}
         <OrderSummaryCard
-          totalOrders={24}
-          growthText="+12%"
-          inProgress={8}
-          completed={11}
-          upcoming={5}
+          totalOrders={orders.length}
+          growthText="ALL TIME"
+          inProgress={inProgressOrders}
+          completed={completedOrders}
+          upcoming={inProgressOrders}
         />
 
         {/* First row of action cards */}
@@ -142,37 +152,30 @@ export default function HomeScreen(): React.JSX.Element {
 
         {/* Upcoming Fitting Clients */}
         {upcomingFittings.length > 0 ? (
-          upcomingFittings.map((client) => {
-            const fitting = client.upcomingFitting!;
-
+        upcomingFittings.map(({ client, order }) => {
             return (
               <View
-                key={client.id}
+              key={order.id}
                 style={styles.fittingCard}
               >
-                <View
-                  style={[
-                    styles.avatar,
-                    { backgroundColor: client.avatarBg },
-                  ]}
-                >
-                  <Text style={styles.avatarText}>
-                    {client.initials}
-                  </Text>
-                </View>
+              {client ? <View
+                style={[styles.avatar, { backgroundColor: client.avatarBg }]}
+              >
+                <Text style={styles.avatarText}>{client.initials}</Text>
+              </View> : null}
 
                 <View style={styles.fittingMiddle}>
                   <Text style={styles.fittingClientName}>
-                    {client.name}
+                  {client?.name ?? "Client"}
                   </Text>
 
                   <Text style={styles.fittingDetails}>
-                    {fitting.garment} · {fitting.stage}
+                  {order.styleName} · {order.styleType}
                   </Text>
                 </View>
 
                 <Text style={styles.fittingDateLabel}>
-                  {fitting.dateLabel}
+                {order.deliveryDate}
                 </Text>
               </View>
             );
@@ -180,7 +183,11 @@ export default function HomeScreen(): React.JSX.Element {
         ) : (
           <View style={styles.fittingCard}>
             <Text style={styles.fittingDetails}>
-              No upcoming fittings found.
+              {error
+                ? `Could not load data: ${error}`
+                : loading
+                  ? "Loading atelier data..."
+                  : "No active orders found."}
             </Text>
           </View>
         )}

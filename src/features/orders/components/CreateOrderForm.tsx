@@ -1,6 +1,8 @@
+
 import React, { useState } from 'react';
 import {
   Alert,
+  ActivityIndicator,
   Image,
   ScrollView,
   Text,
@@ -13,13 +15,9 @@ import { router } from 'expo-router';
 
 import CustomButton from '../../../shared/components/CustomButton';
 import CustomTextInput from '../../auth/components/CustomTextInput';
-import { CLIENTS_DATA } from '../../clients/data/data';
-import {
-  CATALOGUE_DATA,
-  type CatalogueCategory,
-} from '../../catalogue/data/catalogueData';
-import { addOrderRecord } from '../data/orderdata';
+import type { CatalogueCategory } from '../../catalogue/data/catalogueData';
 import { styles } from '../styles/createOrder.styles';
+import { useAppData } from '@/shared/data/AppDataContext';
 
 const STYLE_TYPES: CatalogueCategory[] = [
   'Bridal',
@@ -29,6 +27,7 @@ const STYLE_TYPES: CatalogueCategory[] = [
   'Casual',
   'Other',
 ];
+
 const FITTING_COUNTS = [1, 2, 3, 4];
 
 interface CreateOrderFormProps {
@@ -40,69 +39,133 @@ export default function CreateOrderForm({
   clientId,
   styleId,
 }: CreateOrderFormProps): React.JSX.Element {
-  const [selectedClientId, setSelectedClientId] = useState(
-    () => CLIENTS_DATA.find((client) => client.id === clientId)?.id ?? CLIENTS_DATA[0].id,
-  );
-  const initialStyle = CATALOGUE_DATA.find((item) => item.id === styleId);
+  const { clients, catalogueStyles, addOrder, loading, error } = useAppData();
+
+  const [selectedClientId, setSelectedClientId] = useState(clientId ?? '');
+  const [isSaving, setIsSaving] = useState(false);
+
+  const initialStyle = catalogueStyles.find((item) => item.id === styleId);
+
   const [styleType, setStyleType] = useState<CatalogueCategory>(
     initialStyle?.category ?? 'Bridal',
   );
-  const [styleName, setStyleName] = useState(initialStyle?.title ?? '');
+
+  const [styleName, setStyleName] = useState<string | null>(null);
   const [deliveryDate, setDeliveryDate] = useState('');
   const [fittings, setFittings] = useState(3);
   const [notes, setNotes] = useState('');
   const [catalogueStyleId, setCatalogueStyleId] = useState(
-    initialStyle?.id ?? '',
+    styleId ?? '',
   );
+
+  // Order payment fields
+  const [totalAmount, setTotalAmount] = useState('');
+  const [amountPaid, setAmountPaid] = useState('0');
+
   const [clientPickerOpen, setClientPickerOpen] = useState(false);
   const [fittingsOpen, setFittingsOpen] = useState(false);
 
   const selectedClient =
-    CLIENTS_DATA.find((client) => client.id === selectedClientId) ??
-    CLIENTS_DATA[0];
-  const selectedStyle = CATALOGUE_DATA.find(
+    clients.find((client) => client.id === selectedClientId) ?? clients[0];
+
+  const selectedStyle = catalogueStyles.find(
     (item) => item.id === catalogueStyleId,
   );
+
+  const currentStyleName = styleName ?? selectedStyle?.title ?? '';
+  const currentStyleType = selectedStyle?.category ?? styleType;
 
   const openCatalogue = () => {
     router.push({
       pathname: '/catalogue',
       params: {
         selectForOrder: '1',
-        clientId: selectedClient.id,
+        clientId: selectedClient?.id ?? '',
       },
     });
   };
 
-  const saveOrder = () => {
-    if (!styleName.trim()) {
+  const saveOrder = async () => {
+    if (!selectedClient) {
+      Alert.alert(
+        'Select a client',
+        'Add or select a client before saving an order.',
+      );
+      return;
+    }
+
+    if (!currentStyleName.trim()) {
       Alert.alert('Style name required', 'Enter a name for this order.');
       return;
     }
+
     if (!deliveryDate.trim()) {
       Alert.alert('Delivery date required', 'Enter the delivery date.');
       return;
     }
 
-    addOrderRecord({
-      clientId: selectedClient.id,
-      styleName,
-      styleType,
-      deliveryDate,
-      fittings,
-      notes,
-      catalogueStyleId: catalogueStyleId || undefined,
-    });
-    Alert.alert('Order saved', `The order for ${selectedClient.name} was saved.`, [
-      {
-        text: 'Done',
-        onPress: () =>
-          router.replace({
-            pathname: '/orders',
-            params: { clientId: selectedClient.id },
-          }),
-      },
-    ]);
+    const parsedTotalAmount = Number(
+      totalAmount.replace(/,/g, '').trim(),
+    );
+
+    const parsedAmountPaid = Number(
+      amountPaid.replace(/,/g, '').trim() || '0',
+    );
+
+    if (!Number.isFinite(parsedTotalAmount) || parsedTotalAmount <= 0) {
+      Alert.alert(
+        'Invalid order amount',
+        'Enter a valid total order amount greater than ₦0.',
+      );
+      return;
+    }
+
+    if (!Number.isFinite(parsedAmountPaid) || parsedAmountPaid < 0) {
+      Alert.alert(
+        'Invalid payment amount',
+        'Amount already paid cannot be negative.',
+      );
+      return;
+    }
+
+    if (parsedAmountPaid > parsedTotalAmount) {
+      Alert.alert(
+        'Payment exceeds order amount',
+        'The amount already paid cannot be greater than the total order amount.',
+      );
+      return;
+    }
+
+    setIsSaving(true);
+
+    try {
+      await addOrder({
+        clientId: selectedClient.id,
+        styleName: currentStyleName,
+        styleType: currentStyleType,
+        deliveryDate,
+        fittings,
+        notes,
+
+        // Only include this field when a catalogue style is selected.
+        ...(catalogueStyleId ? { catalogueStyleId } : {}),
+
+        totalAmount: parsedTotalAmount,
+        amountPaid: parsedAmountPaid,
+      });
+
+      router.replace({
+        pathname: '/orders',
+        params: { clientId: selectedClient.id },
+      });
+    } catch (error) {
+      Alert.alert(
+        'Could not save order',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -121,41 +184,71 @@ export default function CreateOrderForm({
           >
             <Ionicons name="chevron-back" size={17} color="#493B3A" />
           </TouchableOpacity>
+
           <View style={styles.headerTitle}>
             <Text style={styles.eyebrow}>NEW ORDER</Text>
             <Text style={styles.title}>Create order</Text>
           </View>
+
           <TouchableOpacity
             onPress={saveOrder}
             accessibilityRole="button"
             accessibilityLabel="Save order"
+            disabled={isSaving || loading}
           >
-            <Text style={styles.saveText}>Save</Text>
+            <Text style={styles.saveText}>
+              {isSaving ? 'Saving...' : 'Save'}
+            </Text>
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity
-          style={styles.clientCard}
-          onPress={() => setClientPickerOpen((open) => !open)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: clientPickerOpen }}
-        >
-          <View style={styles.clientAvatar}>
-            <Text style={styles.clientInitials}>{selectedClient.initials}</Text>
-          </View>
-          <View style={styles.clientInfo}>
-            <Text style={styles.clientLabel}>CLIENT</Text>
-            <Text style={styles.clientName}>{selectedClient.name}</Text>
-            <Text style={styles.clientSubtitle}>
-              {selectedClient.isCustomClient ? 'New client' : 'Existing client'}
-            </Text>
-          </View>
-          <Text style={styles.changeText}>Change</Text>
-        </TouchableOpacity>
+        {loading ? <ActivityIndicator /> : null}
 
-        {clientPickerOpen ? (
+        {error ? (
+          <Text accessibilityRole="alert">
+            Could not load atelier data: {error}
+          </Text>
+        ) : null}
+
+        {selectedClient ? (
+          <TouchableOpacity
+            style={styles.clientCard}
+            onPress={() => setClientPickerOpen((open) => !open)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: clientPickerOpen }}
+          >
+            <View style={styles.clientAvatar}>
+              <Text style={styles.clientInitials}>
+                {selectedClient.initials}
+              </Text>
+            </View>
+
+            <View style={styles.clientInfo}>
+              <Text style={styles.clientLabel}>CLIENT</Text>
+              <Text style={styles.clientName}>{selectedClient.name}</Text>
+              <Text style={styles.clientSubtitle}>
+                {selectedClient.isCustomClient
+                  ? 'New client'
+                  : 'Existing client'}
+              </Text>
+            </View>
+
+            <Text style={styles.changeText}>Change</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.clientCard}>
+            <Text style={styles.clientName}>
+              Add a client before creating an order.
+            </Text>
+            <TouchableOpacity onPress={() => router.push('/clients/add')}>
+              <Text style={styles.changeText}>Add client</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {clientPickerOpen && clients.length > 0 ? (
           <View style={styles.picker}>
-            {CLIENTS_DATA.map((client) => (
+            {clients.map((client) => (
               <TouchableOpacity
                 key={client.id}
                 style={styles.pickerOption}
@@ -171,9 +264,11 @@ export default function CreateOrderForm({
         ) : null}
 
         <Text style={styles.sectionLabel}>TYPE OF STYLE</Text>
+
         <View style={styles.typeGrid}>
           {STYLE_TYPES.map((type) => {
             const active = styleType === type;
+
             return (
               <TouchableOpacity
                 key={type}
@@ -185,7 +280,9 @@ export default function CreateOrderForm({
                 accessibilityRole="radio"
                 accessibilityState={{ selected: active }}
               >
-                <Text style={[styles.typeText, active && styles.activeTypeText]}>
+                <Text
+                  style={[styles.typeText, active && styles.activeTypeText]}
+                >
                   {type === 'Suit' ? 'Suit' : type}
                 </Text>
               </TouchableOpacity>
@@ -196,7 +293,7 @@ export default function CreateOrderForm({
         <View style={styles.field}>
           <Text style={styles.fieldLabel}>Style name</Text>
           <CustomTextInput
-            value={styleName}
+            value={currentStyleName}
             onChangeText={setStyleName}
             hintText="Enter style name"
             containerStyle={styles.input}
@@ -221,6 +318,7 @@ export default function CreateOrderForm({
 
           <View style={[styles.halfColumn, { zIndex: 1 }]}>
             <Text style={styles.fieldLabel}>Fittings</Text>
+
             <TouchableOpacity
               style={styles.fittingsButton}
               onPress={() => setFittingsOpen((open) => !open)}
@@ -230,6 +328,7 @@ export default function CreateOrderForm({
               <Text style={styles.fittingsText}>{fittings} fittings</Text>
               <Ionicons name="chevron-down" size={15} color="#493B3A" />
             </TouchableOpacity>
+
             {fittingsOpen ? (
               <View style={styles.fittingsMenu}>
                 {FITTING_COUNTS.map((count) => (
@@ -241,7 +340,9 @@ export default function CreateOrderForm({
                       setFittingsOpen(false);
                     }}
                   >
-                    <Text style={styles.fittingsText}>{count} fittings</Text>
+                    <Text style={styles.fittingsText}>
+                      {count} fittings
+                    </Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -249,7 +350,39 @@ export default function CreateOrderForm({
           </View>
         </View>
 
+        {/* ORDER PAYMENT DETAILS */}
+        <Text style={styles.sectionLabel}>ORDER PAYMENT DETAILS</Text>
+
+        <View style={styles.field}>
+          <Text style={styles.fieldLabel}>Total order amount (₦)</Text>
+          <CustomTextInput
+            value={totalAmount}
+            onChangeText={setTotalAmount}
+            hintText="Enter total garment price"
+            keyboardType="decimal-pad"
+            containerStyle={styles.input}
+            accessibilityLabel="Total order amount in naira"
+          />
+        </View>
+
+        <View style={styles.field}>
+          <Text style={styles.fieldLabel}>Amount already paid (₦)</Text>
+          <CustomTextInput
+            value={amountPaid}
+            onChangeText={setAmountPaid}
+            hintText="Enter amount already paid"
+            keyboardType="decimal-pad"
+            containerStyle={styles.input}
+            accessibilityLabel="Amount already paid in naira"
+          />
+        </View>
+
+        <Text style={styles.clientSubtitle}>
+          Enter 0 if the client has not made any payment yet.
+        </Text>
+
         <Text style={styles.sectionLabel}>STYLE REFERENCE</Text>
+
         <View style={styles.referenceRow}>
           <TouchableOpacity
             style={styles.referenceCard}
@@ -266,6 +399,7 @@ export default function CreateOrderForm({
                   ]}
                   resizeMode="cover"
                 />
+
                 <View style={styles.referenceInfo}>
                   <Text style={styles.referenceTitle} numberOfLines={1}>
                     Select from catalogue
@@ -277,15 +411,26 @@ export default function CreateOrderForm({
               </>
             ) : (
               <View style={[styles.referenceImage, styles.referenceInfo]}>
-                <Text style={styles.referenceTitle}>Select from catalogue</Text>
-                <Text style={styles.referenceSubtitle}>Choose a style</Text>
+                <Text style={styles.referenceTitle}>
+                  Select from catalogue
+                </Text>
+                <Text style={styles.referenceSubtitle}>
+                  Choose a style
+                </Text>
               </View>
             )}
           </TouchableOpacity>
 
-          <View style={styles.uploadButton} accessibilityLabel="Upload a style reference">
+          <View
+            style={styles.uploadButton}
+            accessibilityLabel="Upload a style reference"
+          >
             <View style={styles.uploadIcon}>
-              <Ionicons name="cloud-upload-outline" size={15} color="#762433" />
+              <Ionicons
+                name="cloud-upload-outline"
+                size={15}
+                color="#762433"
+              />
             </View>
             <Text style={styles.uploadTitle}>Upload new style</Text>
             <Text style={styles.uploadSubtitle}>JPG or PNG</Text>
@@ -308,9 +453,10 @@ export default function CreateOrderForm({
         </View>
 
         <CustomButton
-          title="Save order"
+          title={isSaving ? 'Saving...' : 'Save order'}
           icon="check"
           onPress={saveOrder}
+          disabled={isSaving || loading || clients.length === 0}
           style={styles.saveButton}
           textStyle={styles.saveButtonText}
         />

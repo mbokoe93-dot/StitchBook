@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Alert,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -11,11 +12,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import CustomButton from '../../../shared/components/CustomButton';
 import SearchBar from '../../../shared/components/SearchBar';
-import {
-  CATALOGUE_DATA,
-} from '../data/catalogueData';
 import CatalogueCard from './CatalogueCard';
 import { styles } from '../styles/catalogue.styles';
+import { useAppData } from '@/shared/data/AppDataContext';
 
 const CATEGORIES = ['All styles', 'Bridal', 'Traditional', 'Suits'] as const;
 
@@ -26,13 +25,10 @@ export default function CatalogueContent(): React.JSX.Element {
     selectForOrder?: string;
     clientId?: string;
   }>();
-  const catalogueStyles = CATALOGUE_DATA;
+  const { catalogueStyles, toggleCatalogueFavourite, loading, error } = useAppData();
   const [activeCategory, setActiveCategory] =
     useState<CatalogueFilter>('All styles');
   const [searchQuery, setSearchQuery] = useState('');
-  const [favourites, setFavourites] = useState(
-    () => new Set(CATALOGUE_DATA.filter((item) => item.isFavourite).map((item) => item.id)),
-  );
 
   const query = searchQuery.trim().toLowerCase();
   const visibleStyles = catalogueStyles.filter((styleItem) => {
@@ -66,16 +62,17 @@ export default function CatalogueContent(): React.JSX.Element {
     });
   };
 
-  const toggleFavourite = (styleId: string) => {
-    setFavourites((current) => {
-      const next = new Set(current);
-      if (next.has(styleId)) {
-        next.delete(styleId);
-      } else {
-        next.add(styleId);
-      }
-      return next;
-    });
+  const toggleFavourite = async (styleId: string) => {
+    const style = catalogueStyles.find((item) => item.id === styleId);
+    if (!style) return;
+    try {
+      await toggleCatalogueFavourite(style);
+    } catch (saveError) {
+      Alert.alert(
+        'Could not update favourite',
+        saveError instanceof Error ? saveError.message : 'Please try again.',
+      );
+    }
   };
 
   return (
@@ -140,13 +137,19 @@ export default function CatalogueContent(): React.JSX.Element {
               <CatalogueCard
                 key={styleItem.id}
                 styleItem={styleItem}
-                isFavourite={favourites.has(styleItem.id)}
+                isFavourite={styleItem.isFavourite}
                 onPress={() => chooseStyle(styleItem.id)}
-                onToggleFavourite={() => toggleFavourite(styleItem.id)}
+                onToggleFavourite={() => void toggleFavourite(styleItem.id)}
               />
             ))
           ) : (
-            <Text style={styles.emptyText}>No catalogue styles found.</Text>
+            <Text style={styles.emptyText}>
+              {error
+                ? `Could not load catalogue: ${error}`
+                : loading
+                  ? 'Loading catalogue...'
+                  : 'No catalogue styles found.'}
+            </Text>
           )}
         </View>
 

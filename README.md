@@ -16,6 +16,34 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npx expo start
    ```
 
+## Firebase setup
+
+The app uses the Firebase JavaScript SDK on Android and other platforms, so a native
+`google-services.json` file is not required. Copy `.env.example` to `.env` and fill
+in the Firebase web app configuration values from Firebase Console
+(**Project settings → Your apps → Web app**):
+
+```bash
+copy .env.example .env
+```
+
+Restart Expo after changing `.env`. The `EXPO_PUBLIC_` values are included in the
+client app bundle; do not put private service-account credentials in them.
+
+For email/password sign-up and login, enable **Authentication → Sign-in method →
+Email/Password** in Firebase Console and create a Cloud Firestore database.
+The app restores signed-in sessions on native platforms and stores each account's
+profile, clients, catalogue styles, orders, measurements, and measurement
+templates under `users/{uid}`. Firestore listeners keep those records in sync
+across screens and sessions. Deploy the included owner-only rules with:
+
+```bash
+npx firebase-tools deploy --only firestore:rules --project YOUR_FIREBASE_PROJECT_ID
+```
+
+The app uses the Firebase JavaScript SDK. Native Firebase Auth persistence uses
+AsyncStorage; no native Firebase configuration files are required.
+
 In the output, you'll find options to open the app in a
 
 - [development build](https://docs.expo.dev/develop/development-builds/introduction/)

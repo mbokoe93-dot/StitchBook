@@ -54,6 +54,10 @@ export const styles = StyleSheet.create({
   textInput: {
     fontWeight: "bold",
   },
+  errorText: {
+    color: "#B42318",
+    fontSize: 13,
+  },
 
   createAccount: {
     flexDirection: "row",

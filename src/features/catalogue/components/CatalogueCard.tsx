@@ -29,7 +29,7 @@ export default function CatalogueCard({
       accessibilityLabel={`Create an order with ${styleItem.title}`}
     >
       <View style={styles.imageArea}>
-        {imageFailed ? (
+        {imageFailed || !styleItem.imageUrl ? (
           <View style={styles.imageFallback}>
             <Ionicons name="shirt-outline" size={32} color="#9d766b" />
           </View>

@@ -1,0 +1,99 @@
+mutation CreateUser @auth(level: USER) {
+  user_insert(data: { id_expr: "auth.uid", email: "user@example.com", name: "User", role: "customer" })
+}
+
+mutation UpdateUser @auth(level: USER) {
+  user_update(key: { id_expr: "auth.uid" }, data: { name: "New Name" })
+}
+
+mutation DeleteUser @auth(level: USER) {
+  user_delete(key: { id_expr: "auth.uid" })
+}
+
+query GetUser @auth(level: USER) {
+  user(key: { id_expr: "auth.uid" }) { email name role }
+}
+
+query ListUsers @auth(level: USER, insecureReason: "Admin only functionality") {
+  users { email name }
+}
+
+mutation CreateMeasurement @auth(level: USER) {
+  measurement_insert(data: { customerId_expr: "auth.uid", neck: 15.0, chest: 40.0, waist: 32.0, sleeveLength: 33.0, inseam: 30.0 })
+}
+
+mutation UpdateMeasurement @auth(level: USER) {
+  measurement_update(key: { id: "00000000-0000-0000-0000-000000000000" }, data: { chest: 41.0 })
+}
+
+mutation DeleteMeasurement @auth(level: USER) {
+  measurement_delete(key: { id: "00000000-0000-0000-0000-000000000000" })
+}
+
+query GetMeasurement @auth(level: USER) {
+  measurement(id: "00000000-0000-0000-0000-000000000000") { chest waist notes }
+}
+
+query ListMeasurements @auth(level: USER) {
+  measurements(where: { customerId: { eq_expr: "auth.uid" } }) { id chest waist }
+}
+
+mutation CreateProduct @auth(level: USER) {
+  product_insert(data: { tailorId_expr: "auth.uid", name: "Custom Suit", category: "Apparel", price: 500.0 })
+}
+
+mutation UpdateProduct @auth(level: USER) {
+  product_update(key: { id: "00000000-0000-0000-0000-000000000000" }, data: { price: 550.0 })
+}
+
+mutation DeleteProduct @auth(level: USER) {
+  product_delete(key: { id: "00000000-0000-0000-0000-000000000000" })
+}
+
+query GetProduct @auth(level: PUBLIC, insecureReason: "Products are public catalogs") {
+  product(id: "00000000-0000-0000-0000-000000000000") { name price category }
+}
+
+query ListProducts @auth(level: PUBLIC, insecureReason: "Products are public catalogs") {
+  products { name price }
+}
+
+mutation CreateOrder @auth(level: USER) {
+  order_insert(data: { customerId_expr: "auth.uid", tailorId: "00000000-0000-0000-0000-000000000000", productId: "00000000-0000-0000-0000-000000000000", status: "pending", totalAmount: 500.0 })
+}
+
+mutation UpdateOrder @auth(level: USER) {
+  order_update(key: { id: "00000000-0000-0000-0000-000000000000" }, data: { status: "shipped" })
+}
+
+mutation DeleteOrder @auth(level: USER) {
+  order_delete(key: { id: "00000000-0000-0000-0000-000000000000" })
+}
+
+query GetOrder @auth(level: USER) {
+  order(id: "00000000-0000-0000-0000-000000000000") { status totalAmount }
+}
+
+query ListOrders @auth(level: USER) {
+  orders(where: { customerId: { eq_expr: "auth.uid" } }) { id status createdAt }
+}
+
+mutation CreateMessage @auth(level: USER) {
+  message_insert(data: { orderId: "00000000-0000-0000-0000-000000000000", senderId_expr: "auth.uid", content: "Hello", timestamp_expr: "request.time" })
+}
+
+mutation UpdateMessage @auth(level: USER) {
+  message_update(key: { id: "00000000-0000-0000-0000-000000000000" }, data: { content: "Updated message" })
+}
+
+mutation DeleteMessage @auth(level: USER) {
+  message_delete(key: { id: "00000000-0000-0000-0000-000000000000" })
+}
+
+query GetMessage @auth(level: USER) {
+  message(id: "00000000-0000-0000-0000-000000000000") { content timestamp }
+}
+
+query ListMessages @auth(level: USER) {
+  messages(where: { orderId: { eq: "00000000-0000-0000-0000-000000000000" } }) { content senderId }
+}

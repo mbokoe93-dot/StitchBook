@@ -11,6 +11,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import BottomNav, { TabName } from '@/shared/components/BottomNav';
+import { signOut } from 'firebase/auth';
+import { getFirebaseServices } from '@/shared/config/firebase';
+import { useAppData } from '@/shared/data/AppDataContext';
 
 type ProfileDialogState = {
   title: string;
@@ -44,14 +47,10 @@ const ACCOUNT_ITEMS = [
   },
 ] as const;
 
-const PROFILE_STATS = [
-  { value: '128', label: 'Clients' },
-  { value: '246', label: 'Orders' },
-  { value: '4.9', label: 'Rating' },
-] as const;
-
 export default function ProfileRoute(): React.JSX.Element {
+  const { profile, clients, orders, measurements } = useAppData();
   const [dialog, setDialog] = useState<ProfileDialogState | null>(null);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   const handleSelectTab = (tab: TabName) => {
     if (tab === 'Home') {
@@ -71,13 +70,20 @@ export default function ProfileRoute(): React.JSX.Element {
     });
   };
 
-  const handleConfirmedSignOut = () => {
-    setDialog({
-      title: 'Sign out not connected',
-      message:
-        'Connect the app’s authentication logout function here before signing out.',
-      confirmLabel: 'Got it',
-    });
+  const handleConfirmedSignOut = async () => {
+    setIsSigningOut(true);
+    try {
+      const { auth } = getFirebaseServices();
+      await signOut(auth);
+    } catch (error) {
+      setDialog({
+        title: 'Could not sign out',
+        message: error instanceof Error ? error.message : 'Please try again.',
+        confirmLabel: 'Got it',
+      });
+    } finally {
+      setIsSigningOut(false);
+    }
   };
 
   const confirmSignOut = () => {
@@ -120,7 +126,14 @@ export default function ProfileRoute(): React.JSX.Element {
         <View style={styles.profileCard}>
           <View style={styles.avatarWrap}>
             <View style={styles.avatar}>
-              <Text style={styles.avatarInitials}>NA</Text>
+              <Text style={styles.avatarInitials}>
+                {profile.fullName
+                  .trim()
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((part) => part[0]?.toUpperCase() ?? '')
+                  .join('')}
+              </Text>
             </View>
             <TouchableOpacity
               accessibilityRole="button"
@@ -133,18 +146,24 @@ export default function ProfileRoute(): React.JSX.Element {
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.name}>Nana Adjoa</Text>
+          <Text style={styles.name}>{profile.fullName || 'Your profile'}</Text>
           <Text style={styles.businessName}>
-            Nana&apos;s Atelier · Accra, Ghana
+            {[profile.businessName, profile.city, profile.country]
+              .filter(Boolean)
+              .join(' · ') || profile.email}
           </Text>
 
           <View style={styles.stats}>
-            {PROFILE_STATS.map((stat, index) => (
+            {[
+              { value: clients.length, label: 'Clients' },
+              { value: orders.length, label: 'Orders' },
+              { value: measurements.length, label: 'Measurements' },
+            ].map((stat, index, stats) => (
               <View
                 key={stat.label}
                 style={[
                   styles.stat,
-                  index !== PROFILE_STATS.length - 1 && styles.statDivider,
+                  index !== stats.length - 1 && styles.statDivider,
                 ]}
               >
                 <Text style={styles.statValue}>{stat.value}</Text>
@@ -201,10 +220,13 @@ export default function ProfileRoute(): React.JSX.Element {
           accessibilityRole="button"
           style={styles.signOutButton}
           activeOpacity={0.75}
+          disabled={isSigningOut}
           onPress={confirmSignOut}
         >
           <Ionicons name="log-out-outline" size={16} color={COLORS.oxblood} />
-          <Text style={styles.signOutText}>Sign out</Text>
+          <Text style={styles.signOutText}>
+            {isSigningOut ? 'Signing out...' : 'Sign out'}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
 

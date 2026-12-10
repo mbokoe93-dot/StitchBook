@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -6,66 +6,77 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import {
-  getMeasurementClients,
   MEASUREMENT_FIELDS,
-  MeasurementFieldKey,
-  saveMeasurementRecord,
 } from '../data/data';
 import { styles } from '../styles/newMeasurement.styles';
-
-type MeasurementValues = Record<MeasurementFieldKey, string>;
-
-const EMPTY_MEASUREMENTS: MeasurementValues = {
-  bust: '0',
-  waist: '0',
-  hip: '0',
-  shoulder: '0',
-  sleeve: '0',
-  length: '0',
-};
+import { useAppData } from '@/shared/data/AppDataContext';
 
 export default function NewMeasurementScreen(): React.JSX.Element {
   const { clientId } = useLocalSearchParams<{ clientId?: string }>();
-  const [selectedClientId, setSelectedClientId] = useState(
+  const {
+    clients,
+    measurementTemplates,
+    measurementTemplatesConfigured,
+    addMeasurement,
+    loading,
+  } = useAppData();
+  const fields = useMemo(
     () =>
-      getMeasurementClients().find((client) => client.id === clientId)?.id ??
-      getMeasurementClients()[0]?.id ??
-      '',
+      measurementTemplatesConfigured
+        ? measurementTemplates
+        : MEASUREMENT_FIELDS.map((field) => ({
+            id: field.key,
+            name: field.label,
+            unit: 'in',
+          })),
+    [measurementTemplates, measurementTemplatesConfigured],
   );
+  const [selectedClientId, setSelectedClientId] = useState(clientId ?? '');
   const [clientPickerOpen, setClientPickerOpen] = useState(false);
-  const [measurementGender, setMeasurementGender] = useState<'Woman' | 'Man'>(
-    'Woman',
+  const [measurementGender, setMeasurementGender] = useState<'Woman' | 'Man' | null>(
+    null,
   );
-  const [measurements, setMeasurements] =
-    useState<MeasurementValues>(EMPTY_MEASUREMENTS);
-  const selectedClient = getMeasurementClients().find(
-    (client) => client.id === selectedClientId,
+  const [measurements, setMeasurements] = useState<Record<string, string>>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const selectedClient = clients.find((client) => client.id === selectedClientId)
+    ?? clients[0];
+  const currentGender =
+    measurementGender ?? selectedClient?.measurementGender ?? 'Woman';
+  const measurementValues = Object.fromEntries(
+    fields.map((field) => [field.id, measurements[field.id] ?? '']),
   );
 
-  const updateMeasurement = (key: MeasurementFieldKey, value: string) => {
+  const updateMeasurement = (key: string, value: string) => {
     setMeasurements((current) => ({ ...current, [key]: value }));
   };
 
-  const saveMeasurement = () => {
+  const saveMeasurement = async () => {
     if (!selectedClient) {
       Alert.alert('Select a client', 'Choose a client before saving measurements.');
       return;
     }
 
-    if (!saveMeasurementRecord(selectedClient.id, measurementGender, measurements)) {
-      Alert.alert('Unable to save', 'The selected client could not be found.');
-      return;
+    setIsSaving(true);
+    try {
+      await addMeasurement(
+        selectedClient.id,
+        currentGender,
+        measurementValues,
+      );
+      router.replace('/measurement');
+    } catch (error) {
+      Alert.alert(
+        'Could not save measurements',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    } finally {
+      setIsSaving(false);
     }
-
-    Alert.alert(
-      'Measurement saved',
-      `The ${measurementGender.toLowerCase()} measurements for ${selectedClient.name} are ready.`,
-      [{ text: 'Done', onPress: () => router.replace('/measurement') }],
-    );
   };
 
   return (
@@ -85,10 +96,21 @@ export default function NewMeasurementScreen(): React.JSX.Element {
             <Text style={styles.eyebrow}>NEW RECORD</Text>
             <Text style={styles.title}>Enter measurement</Text>
           </View>
-          <TouchableOpacity onPress={saveMeasurement} accessibilityRole="button">
-            <Text style={styles.saveText}>Save</Text>
+          <TouchableOpacity onPress={saveMeasurement} accessibilityRole="button"           disabled={isSaving || loading}>
+            <Text style={styles.saveText}>{isSaving ? 'Saving...' : 'Save'}</Text>
           </TouchableOpacity>
         </View>
+
+        {loading ? <ActivityIndicator /> : null}
+        {clients.length === 0 && !loading ? (
+          <TouchableOpacity
+            style={styles.clientSelector}
+            onPress={() => router.push('/clients/add')}
+            accessibilityRole="button"
+          >
+            <Text style={styles.clientName}>Add a client before recording measurements</Text>
+          </TouchableOpacity>
+        ) : null}
 
         <View style={styles.toggleRow}>
           <TouchableOpacity style={[styles.toggleOption, styles.toggleActive]}>
@@ -132,7 +154,7 @@ export default function NewMeasurementScreen(): React.JSX.Element {
 
         {clientPickerOpen ? (
           <View style={styles.dropdown}>
-            {getMeasurementClients().map((client) => (
+            {clients.map((client) => (
               <TouchableOpacity
                 key={client.id}
                 style={styles.dropdownOption}
@@ -151,7 +173,7 @@ export default function NewMeasurementScreen(): React.JSX.Element {
         <Text style={styles.measurementForLabel}>MEASUREMENT FOR</Text>
         <View style={styles.genderRow}>
           {(['Woman', 'Man'] as const).map((gender) => {
-            const active = measurementGender === gender;
+            const active = currentGender === gender;
             return (
               <TouchableOpacity
                 key={gender}
@@ -182,31 +204,39 @@ export default function NewMeasurementScreen(): React.JSX.Element {
         </View>
 
         <View style={styles.measurementGrid}>
-          {MEASUREMENT_FIELDS.map((field) => (
-            <View key={field.key} style={styles.measurementCell}>
-              <Text style={styles.measurementLabel}>{field.label}</Text>
+          {fields.map((field) => (
+            <View key={field.id} style={styles.measurementCell}>
+              <Text style={styles.measurementLabel}>{field.name}</Text>
               <View style={styles.measurementInputRow}>
                 <TextInput
                   style={styles.measurementInput}
-                  value={measurements[field.key]}
-                  onChangeText={(value) => updateMeasurement(field.key, value)}
+                  value={measurements[field.id] ?? ''}
+                  onChangeText={(value) => updateMeasurement(field.id, value)}
                   keyboardType="decimal-pad"
                   selectTextOnFocus
-                  accessibilityLabel={`${field.label} measurement`}
+                  accessibilityLabel={`${field.name} measurement`}
                 />
-                <Text style={styles.unit}>in</Text>
+                <Text style={styles.unit}>{field.unit}</Text>
               </View>
             </View>
           ))}
         </View>
+        {fields.length === 0 ? (
+          <Text style={styles.measurementLabel}>
+            Add measurement fields in Profile settings before recording.
+          </Text>
+        ) : null}
 
         <TouchableOpacity
           style={styles.primaryButton}
           onPress={saveMeasurement}
+          disabled={isSaving || loading || fields.length === 0 || !selectedClient}
           accessibilityRole="button"
         >
           <Ionicons name="checkmark" size={17} color="#fffdf9" />
-          <Text style={styles.primaryButtonText}>Save measurement</Text>
+          <Text style={styles.primaryButtonText}>
+            {isSaving ? 'Saving...' : 'Save measurement'}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
     </View>

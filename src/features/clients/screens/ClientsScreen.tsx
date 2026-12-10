@@ -11,18 +11,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 
-import { CLIENTS_DATA } from '../data/clientsData';
 import ClientCard from '../components/ClientCard';
 import { clientsStyles as styles } from '../styles/clients.styles';
+import { useAppData } from '@/shared/data/AppDataContext';
 
 type FilterTab = 'All' | 'Recent' | 'Favourites';
 
 export default function ClientsScreen(): React.JSX.Element {
+  const { clients, loading, error } = useAppData();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('All');
 
   const filteredClients = useMemo(() => {
-    return CLIENTS_DATA.filter((client) => {
+    return clients.filter((client) => {
       const matchesSearch =
         client.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         client.category.toLowerCase().includes(searchQuery.toLowerCase());
@@ -35,7 +36,7 @@ export default function ClientsScreen(): React.JSX.Element {
 
       return true;
     });
-  }, [searchQuery, activeTab]);
+  }, [clients, searchQuery, activeTab]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -90,7 +91,7 @@ export default function ClientsScreen(): React.JSX.Element {
           {(['All', 'Recent', 'Favourites'] as FilterTab[]).map(
             (tab) => {
               const isActive = activeTab === tab;
-              const label = tab === 'All' ? 'All 128' : tab;
+              const label = tab === 'All' ? `All ${clients.length}` : tab;
 
               return (
                 <TouchableOpacity
@@ -132,7 +133,11 @@ export default function ClientsScreen(): React.JSX.Element {
               color="#9C928A"
             />
             <Text style={styles.emptyText}>
-              No clients found.
+              {error
+                ? `Could not load clients: ${error}`
+                : loading
+                  ? 'Loading clients...'
+                  : 'No clients found.'}
             </Text>
           </View>
         }

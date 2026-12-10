@@ -84,6 +84,14 @@ export const styles = StyleSheet.create({
         fontWeight: "bold",
         color: COLORS.oxblood
     },
+    errorText: {
+        color: "#B42318",
+        fontSize: 13,
+    },
+    successText: {
+        color: "#26734D",
+        fontSize: 13,
+    },
 
     createAccount: {
         flexDirection: "row",

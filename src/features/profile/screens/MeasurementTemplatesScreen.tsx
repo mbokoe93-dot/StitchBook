@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
+  Alert,
   Modal,
   ScrollView,
   StyleSheet,
@@ -11,26 +12,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-
-type MeasurementTemplateField = {
-  id: string;
-  name: string;
-  unit: string;
-};
-
-const INITIAL_FIELDS: MeasurementTemplateField[] = [
-  { id: 'field-1', name: 'Chest', unit: 'in' },
-  { id: 'field-2', name: 'Waist', unit: 'in' },
-  { id: 'field-3', name: 'Hips', unit: 'in' },
-  { id: 'field-4', name: 'Shoulder', unit: 'in' },
-  { id: 'field-5', name: 'Sleeve Length', unit: 'in' },
-  { id: 'field-6', name: 'Armhole', unit: 'in' },
-  { id: 'field-7', name: 'Neck', unit: 'in' },
-  { id: 'field-8', name: 'Top Length', unit: 'in' },
-  { id: 'field-9', name: 'Trouser Waist', unit: 'in' },
-  { id: 'field-10', name: 'Trouser Length', unit: 'in' },
-  { id: 'field-11', name: 'Inseam', unit: 'in' },
-];
+import {
+  useAppData,
+  type MeasurementTemplateField,
+} from '@/shared/data/AppDataContext';
 
 const COLORS = {
   background: '#F7F1E9',
@@ -43,7 +28,8 @@ const COLORS = {
 };
 
 export default function MeasurementTemplatesScreen(): React.JSX.Element {
-  const [fields, setFields] = useState(INITIAL_FIELDS);
+  const { measurementTemplates, saveMeasurementTemplates, loading } = useAppData();
+  const fields = measurementTemplates;
   const [editorVisible, setEditorVisible] = useState(false);
   const [editingFieldId, setEditingFieldId] = useState<string | null>(null);
   const [fieldName, setFieldName] = useState('');
@@ -51,8 +37,6 @@ export default function MeasurementTemplatesScreen(): React.JSX.Element {
   const [validationMessage, setValidationMessage] = useState('');
   const [deleteTarget, setDeleteTarget] =
     useState<MeasurementTemplateField | null>(null);
-  const nextCustomFieldId = useRef(12);
-
   const openAddField = () => {
     setEditingFieldId(null);
     setFieldName('');
@@ -69,7 +53,7 @@ export default function MeasurementTemplatesScreen(): React.JSX.Element {
     setEditorVisible(true);
   };
 
-  const saveField = () => {
+  const saveField = async () => {
     const name = fieldName.trim();
     const unit = fieldUnit.trim();
 
@@ -88,32 +72,39 @@ export default function MeasurementTemplatesScreen(): React.JSX.Element {
       return;
     }
 
-    if (editingFieldId) {
-      setFields((current) =>
-        current.map((field) =>
-          field.id === editingFieldId ? { ...field, name, unit } : field,
-        ),
-      );
-    } else {
-      const newField = {
-        id: `field-${nextCustomFieldId.current}`,
-        name,
-        unit,
-      };
-      nextCustomFieldId.current += 1;
-      setFields((current) => [...current, newField]);
-    }
+    const newField = {
+      id: editingFieldId ?? `field-${Date.now()}`,
+      name,
+      unit,
+    };
+    const nextFields = editingFieldId
+      ? fields.map((field) => field.id === editingFieldId ? newField : field)
+      : [...fields, newField];
 
-    setEditorVisible(false);
+    try {
+      await saveMeasurementTemplates(nextFields);
+      setEditorVisible(false);
+    } catch (error) {
+      Alert.alert(
+        'Could not save measurement field',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    }
   };
 
-  const deleteField = () => {
+  const deleteField = async () => {
     if (!deleteTarget) return;
 
-    setFields((current) =>
-      current.filter((field) => field.id !== deleteTarget.id),
-    );
-    setDeleteTarget(null);
+    const nextFields = fields.filter((field) => field.id !== deleteTarget.id);
+    try {
+      await saveMeasurementTemplates(nextFields);
+      setDeleteTarget(null);
+    } catch (error) {
+      Alert.alert(
+        'Could not delete measurement field',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    }
   };
 
   return (
@@ -164,6 +155,7 @@ export default function MeasurementTemplatesScreen(): React.JSX.Element {
               accessibilityLabel={`Edit ${field.name}`}
               style={styles.rowAction}
               activeOpacity={0.7}
+              disabled={loading}
               onPress={() => openEditField(field)}
             >
               <Ionicons name="create-outline" size={18} color={COLORS.burgundy} />
@@ -173,13 +165,16 @@ export default function MeasurementTemplatesScreen(): React.JSX.Element {
               accessibilityLabel={`Delete ${field.name}`}
               style={styles.rowAction}
               activeOpacity={0.7}
+              disabled={loading}
               onPress={() => setDeleteTarget(field)}
             >
               <Ionicons name="trash-outline" size={17} color={COLORS.muted} />
             </TouchableOpacity>
           </View>
         ))}
-        {fields.length === 0 ? (
+        {loading ? (
+          <Text style={styles.emptyText}>Loading measurement fields...</Text>
+        ) : fields.length === 0 ? (
           <Text style={styles.emptyText}>
             No measurement fields yet. Add a field to get started.
           </Text>
@@ -191,6 +186,7 @@ export default function MeasurementTemplatesScreen(): React.JSX.Element {
           accessibilityRole="button"
           style={styles.addButton}
           activeOpacity={0.8}
+          disabled={loading}
           onPress={openAddField}
         >
           <Ionicons name="add" size={20} color={COLORS.white} />

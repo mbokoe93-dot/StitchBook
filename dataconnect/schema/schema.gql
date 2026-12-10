@@ -1,0 +1,45 @@
+type User @table {
+  email: String!
+  name: String!
+  role: String!
+  phoneNumber: String
+  profilePicture: String
+}
+
+type Measurement @table {
+  customer: User!
+  neck: Float!
+  chest: Float!
+  waist: Float!
+  sleeveLength: Float!
+  inseam: Float!
+  notes: String
+}
+
+type Product @table {
+  tailor: User!
+  name: String!
+  category: String!
+  price: Float!
+  fabricOptions: String
+  customizationTemplate: String
+}
+
+type Order @table {
+  customer: User!
+  tailor: User!
+  product: Product!
+  measurement: Measurement
+  status: String!
+  totalAmount: Float!
+  customizationDetails: String
+  createdAt: Timestamp
+}
+
+type Message @table {
+  order: Order!
+  sender: User!
+  content: String!
+  timestamp: Timestamp!
+  attachmentUrl: String
+}

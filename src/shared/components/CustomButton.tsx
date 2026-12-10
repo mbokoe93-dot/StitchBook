@@ -19,6 +19,7 @@ interface CustomButtonProps {
     icon?: IconName;
     iconColor?: string;
     onPress?: () => void;
+    disabled?: boolean;
     style?: StyleProp<ViewStyle>;
     textStyle?: StyleProp<TextStyle>;
 };
@@ -29,14 +30,17 @@ export default function CustomButton({
     icon,
     iconColor = "#ffffff",
     onPress,
+    disabled = false,
     style,
     textStyle,
 }: CustomButtonProps): React.JSX.Element {
     return (
         <TouchableOpacity
-        style={[styles.coustomButtonstyle, { backgroundColor: color}, style]}
-        activeOpacity={0.8}
+        style={[styles.coustomButtonstyle, { backgroundColor: color}, disabled && { opacity: 0.6 }, style]}
+        activeOpacity={disabled ? 1 : 0.8}
         accessibilityRole="button"
+        accessibilityState={{ disabled }}
+        disabled={disabled}
         onPress={onPress}>
             <View style={styles.costomview}>
                 <Text style={[styles.customButtonText, textStyle]}>{title}</Text>

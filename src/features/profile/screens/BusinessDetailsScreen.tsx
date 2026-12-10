@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,31 +11,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-
-type BusinessDetails = {
-  businessName: string;
-  ownerName: string;
-  phone: string;
-  email: string;
-  address: string;
-  city: string;
-  country: string;
-  description: string;
-};
-
-const INITIAL_DETAILS: BusinessDetails = {
-  businessName: "Nana's Atelier",
-  ownerName: 'Nana Adjoa',
-  phone: '',
-  email: '',
-  address: '',
-  city: 'Accra',
-  country: 'Ghana',
-  description: '',
-};
+import { useAppData, type BusinessProfile } from '@/shared/data/AppDataContext';
 
 const DETAIL_FIELDS: {
-  key: keyof BusinessDetails;
+  key: keyof BusinessProfile;
   label: string;
   placeholder: string;
 }[] = [
@@ -44,7 +24,7 @@ const DETAIL_FIELDS: {
     placeholder: 'Enter your business name',
   },
   {
-    key: 'ownerName',
+    key: 'fullName',
     label: "Owner's name",
     placeholder: 'Enter the owner name',
   },
@@ -54,7 +34,7 @@ const DETAIL_FIELDS: {
     placeholder: 'Enter a phone number',
   },
   {
-    key: 'email',
+    key: 'businessEmail',
     label: 'Business email',
     placeholder: 'Enter an email address',
   },
@@ -91,18 +71,33 @@ const COLORS = {
 };
 
 export default function BusinessDetailsScreen(): React.JSX.Element {
-  const [details, setDetails] = useState(INITIAL_DETAILS);
+  const { profile, saveBusinessProfile } = useAppData();
+  const [draft, setDraft] = useState<BusinessProfile | null>(null);
+  const details = draft ?? profile;
   const [isEditing, setIsEditing] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const updateDetail = (key: keyof BusinessDetails, value: string) => {
-    setDetails((current) => ({ ...current, [key]: value }));
+  const updateDetail = (key: keyof BusinessProfile, value: string) => {
+    setDraft((current) => ({ ...(current ?? profile), [key]: value }));
     setSaved(false);
   };
 
-  const saveChanges = () => {
-    setIsEditing(false);
-    setSaved(true);
+  const saveChanges = async () => {
+    setIsSaving(true);
+    try {
+      await saveBusinessProfile(details);
+      setIsEditing(false);
+      setSaved(true);
+      setDraft(null);
+    } catch (error) {
+      Alert.alert(
+        'Could not save business details',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -125,6 +120,7 @@ export default function BusinessDetailsScreen(): React.JSX.Element {
           activeOpacity={0.75}
           disabled={isEditing}
           onPress={() => {
+            setDraft(profile);
             setIsEditing(true);
             setSaved(false);
           }}
@@ -141,12 +137,21 @@ export default function BusinessDetailsScreen(): React.JSX.Element {
       >
         <View style={styles.identityCard}>
           <View style={styles.logo}>
-            <Text style={styles.logoText}>NA</Text>
+            <Text style={styles.logoText}>
+              {details.businessName
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((part) => part[0]?.toUpperCase() ?? '')
+                .join('')}
+            </Text>
           </View>
           <View style={styles.identityText}>
-            <Text style={styles.identityName}>{details.businessName}</Text>
+            <Text style={styles.identityName}>
+              {details.businessName || 'Business name not set'}
+            </Text>
             <Text style={styles.identityLocation}>
-              {details.city}, {details.country}
+              {[details.city, details.country].filter(Boolean).join(', ') || 'Location not set'}
             </Text>
           </View>
         </View>
@@ -158,7 +163,7 @@ export default function BusinessDetailsScreen(): React.JSX.Element {
             const keyboardType =
               field.key === 'phone'
                 ? 'phone-pad'
-                : field.key === 'email'
+                : field.key === 'businessEmail'
                   ? 'email-address'
                   : 'default';
 
@@ -184,7 +189,7 @@ export default function BusinessDetailsScreen(): React.JSX.Element {
                   onChangeText={(value) => updateDetail(field.key, value)}
                   editable={isEditing}
                   keyboardType={keyboardType}
-                  autoCapitalize={field.key === 'email' ? 'none' : 'sentences'}
+                  autoCapitalize={field.key === 'businessEmail' ? 'none' : 'sentences'}
                   multiline={isDescription}
                   textAlignVertical={isDescription ? 'top' : 'center'}
                 />
@@ -200,14 +205,16 @@ export default function BusinessDetailsScreen(): React.JSX.Element {
             !isEditing && styles.saveButtonDisabled,
           ]}
           activeOpacity={0.8}
-          disabled={!isEditing}
+          disabled={!isEditing || isSaving}
           onPress={saveChanges}
         >
-          <Text style={styles.saveButtonText}>Save Changes</Text>
+          <Text style={styles.saveButtonText}>
+            {isSaving ? 'Saving...' : 'Save Changes'}
+          </Text>
         </TouchableOpacity>
         {saved ? (
           <Text accessibilityLiveRegion="polite" style={styles.savedMessage}>
-            Changes saved for this session.
+            Changes saved to your account.
           </Text>
         ) : null}
       </ScrollView>

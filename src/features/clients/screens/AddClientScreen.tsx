@@ -13,33 +13,37 @@ import { router } from 'expo-router';
 import CustomTextInput from '../../auth/components/CustomTextInput';
 import CustomButton from '../../../shared/components/CustomButton';
 import { COLORS } from '../../../shared/themes/colors';
-import { addClientRecord } from '../data/data';
 import { styles } from '../styles/addClient.styles';
+import { useAppData } from '@/shared/data/AppDataContext';
 
 export default function AddClientScreen(): React.JSX.Element {
+  const { addClient } = useAppData();
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
   const [sendReminders, setSendReminders] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const saveClient = () => {
+  const saveClient = async () => {
     const name = fullName.trim();
     if (!name) {
       Alert.alert('Name required', 'Enter the client name before saving.');
       return;
     }
 
-    addClientRecord({
-      fullName: name,
-      phone,
-      email,
-      notes,
-      sendReminders,
-    });
-    Alert.alert('Client saved', `${name} was added to your clients.`, [
-      { text: 'Done', onPress: () => router.replace('/clientsScreen') },
-    ]);
+    setIsSaving(true);
+    try {
+      await addClient({ fullName: name, phone, email, notes, sendReminders });
+      router.replace('/clientsScreen');
+    } catch (error) {
+      Alert.alert(
+        'Could not save client',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -69,7 +73,7 @@ export default function AddClientScreen(): React.JSX.Element {
             accessibilityRole="button"
             accessibilityLabel="Save client"
           >
-            <Text style={styles.saveText}>Save</Text>
+            <Text style={styles.saveText}>{isSaving ? 'Saving...' : 'Save'}</Text>
           </TouchableOpacity>
         </View>
 
@@ -223,9 +227,10 @@ export default function AddClientScreen(): React.JSX.Element {
         </TouchableOpacity>
 
         <CustomButton
-          title="Add client"
+          title={isSaving ? 'Saving...' : 'Add client'}
           icon="user-plus"
           onPress={saveClient}
+          disabled={isSaving}
           style={styles.primaryButton}
           textStyle={styles.primaryButtonText}
         />
