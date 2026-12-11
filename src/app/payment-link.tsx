@@ -489,7 +489,7 @@ Thank you.`;
               This is an internal StitchBook payment request
               reference. It does not collect money yet. A payment
               gateway must be integrated before clients can pay
-              through a live online checkout.
+              through a live online /checkout.
             </Text>
 
             <TouchableOpacity
